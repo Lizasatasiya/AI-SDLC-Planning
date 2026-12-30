@@ -7,6 +7,7 @@ import { ProgressBar } from '../components/common/ProgressBar';
 import { EmptyState } from '../components/common/EmptyState';
 import { StageStepper } from '../components/workspace/StageStepper';
 import { StagePanel } from '../components/workspace/StagePanel';
+import { Stage1IntakePanel } from '../components/workspace/Stage1IntakePanel';
 import { useProjects } from '../context/ProjectContext';
 import { calculateProjectProgress } from '../data/sampleProjects';
 import { PLANNING_STAGES } from '../data/stages';
@@ -14,7 +15,7 @@ import { PLANNING_STAGES } from '../data/stages';
 export function PlanningWorkspacePage() {
   const { projectId, stageId } = useParams();
   const navigate = useNavigate();
-  const { getProjectById } = useProjects();
+  const { getProjectById, saveStage1Draft, approveStage1 } = useProjects();
   const project = getProjectById(projectId);
 
   if (!project) {
@@ -114,13 +115,25 @@ export function PlanningWorkspacePage() {
           onSelectStage={handleSelectStage}
         />
 
-        <StagePanel
-          stage={activeStage}
-          stageStatus={stageStatus}
-          prevStage={prevStage}
-          nextStage={nextStage}
-          onNavigateStage={handleSelectStage}
-        />
+        {activeStage.number === 1 ? (
+          <Stage1IntakePanel
+            project={project}
+            stage={activeStage}
+            stageStatus={stageStatus}
+            nextStage={nextStage}
+            onSaveDraft={(draft) => saveStage1Draft(project.id, draft)}
+            onApprove={(report) => approveStage1(project.id, report)}
+            onNavigateStage={handleSelectStage}
+          />
+        ) : (
+          <StagePanel
+            stage={activeStage}
+            stageStatus={stageStatus}
+            prevStage={prevStage}
+            nextStage={nextStage}
+            onNavigateStage={handleSelectStage}
+          />
+        )}
       </div>
     </AppLayout>
   );
