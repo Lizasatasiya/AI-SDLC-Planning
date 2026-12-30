@@ -80,6 +80,73 @@ export function ProjectProvider({ children }) {
   const getProjectById = (projectId) =>
     projects.find((project) => project.id === projectId);
 
+  const updateProject = (projectId, updater) => {
+    const nextProjects = projects.map((project) =>
+      project.id === projectId ? updater(project) : project
+    );
+    persistProjects(nextProjects);
+  };
+
+  const saveStage1Draft = (projectId, draftData) => {
+    updateProject(projectId, (project) => ({
+      ...project,
+      requestText: draftData.requestText ?? project.requestText,
+      updatedAt: 'Just now',
+      stage1Data: {
+        ...(project.stage1Data || {}),
+        ...draftData,
+        approved: false,
+      },
+    }));
+  };
+
+  const approveStage1 = (projectId, reportData) => {
+    updateProject(projectId, (project) => {
+      const nextStageStatuses = { ...(project.stageStatuses || {}) };
+      nextStageStatuses[1] = 'completed';
+
+      // Apply conservative stage adaptation suggested/confirmed in Stage 1
+      const skippedStages = Array.isArray(reportData.recommendedStagesToSkip)
+        ? reportData.recommendedStagesToSkip
+        : [];
+      for (let stageNum = 2; stageNum <= 9; stageNum += 1) {
+        if (nextStageStatuses[stageNum] !== 'completed') {
+          if (skippedStages.includes(stageNum)) {
+            nextStageStatuses[stageNum] = 'skipped';
+          } else if (nextStageStatuses[stageNum] === 'skipped') {
+            nextStageStatuses[stageNum] = 'pending';
+          }
+        }
+      }
+
+      if (
+        !nextStageStatuses[2] ||
+        nextStageStatuses[2] === 'pending'
+      ) {
+        nextStageStatuses[2] = 'in_progress';
+      }
+
+      const nextCurrentStage = Math.max(project.currentStage || 1, 2);
+
+      return {
+        ...project,
+        requestText: reportData.requestText,
+        requestType: reportData.requestType,
+        projectNature: reportData.projectNature,
+        hasExistingCodebase: reportData.hasExistingCodebase,
+        currentStage: nextCurrentStage,
+        status: project.status === 'draft' ? 'in_progress' : project.status,
+        updatedAt: 'Just now',
+        stageStatuses: nextStageStatuses,
+        stage1Data: {
+          ...reportData,
+          approved: true,
+          approvedAt: new Date().toISOString(),
+        },
+      };
+    });
+  };
+
   const resetSampleData = () => {
     persistProjects(INITIAL_PROJECTS);
   };
@@ -101,6 +168,8 @@ export function ProjectProvider({ children }) {
     setSearchQuery,
     createProject,
     getProjectById,
+    saveStage1Draft,
+    approveStage1,
     resetSampleData,
   };
 
